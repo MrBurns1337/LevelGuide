@@ -1,0 +1,24 @@
+## Interface: 16001
+## Title: |cff6fb6ffLevel|r|cffffd100Guide|r
+## Notes: Level-Guide für alle Klassen (WoW Forever): Talente, Werte-Vergleich, Beute-Hinweis, Ausrüstung pro Stufe
+## Author: LevelGuide
+## Version: 2.13.0
+## IconTexture: Interface\AddOns\LevelGuide\Media\icon
+## SavedVariables: LevelGuideDB
+## SavedVariablesPerCharacter: LevelGuideCharDB
+
+Classes.lua
+Data.lua
+Data_Warlock.lua
+Data_Priest.lua
+Data_Warrior.lua
+Data_Paladin.lua
+Data_Hunter.lua
+Data_Rogue.lua
+Data_Shaman.lua
+Data_Druid.lua
+Data_Alliance.lua
+Talents.lua
+Builds.lua
+Data_Builds.lua
+LevelGuide.lua
