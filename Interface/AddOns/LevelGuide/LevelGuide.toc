@@ -2,7 +2,7 @@
 ## Title: |cff6fb6ffLevel|r|cffffd100Guide|r
 ## Notes: Level-Guide für alle Klassen (WoW Forever): Talente, Werte-Vergleich, Beute-Hinweis, Ausrüstung pro Stufe
 ## Author: LevelGuide
-## Version: 2.13.0
+## Version: 2.14.0
 ## IconTexture: Interface\AddOns\LevelGuide\Media\icon
 ## SavedVariables: LevelGuideDB
 ## SavedVariablesPerCharacter: LevelGuideCharDB

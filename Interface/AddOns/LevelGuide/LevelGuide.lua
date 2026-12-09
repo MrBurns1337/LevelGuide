@@ -358,6 +358,10 @@ local SHORT = {
     { "ZM",   { "ITEM_MOD_SPELL_POWER_SHORT", "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT" } },
     { "Krit", { "ITEM_MOD_CRIT_SPELL_RATING_SHORT", "ITEM_MOD_CRIT_RATING_SHORT" } },
     { "Tref", { "ITEM_MOD_HIT_SPELL_RATING_SHORT", "ITEM_MOD_HIT_RATING_SHORT" } },
+    { "Heil", { "ITEM_MOD_SPELL_HEALING_DONE_SHORT" } },
+    { "MP5",  { "ITEM_MOD_MANA_REGENERATION_SHORT" } },
+    { "Vert", { "ITEM_MOD_DEFENSE_SKILL_RATING_SHORT" } },
+    { "Ausd", { "ITEM_MOD_STAMINA_SHORT" } },
 }
 
 local function Stats(link)
@@ -367,10 +371,16 @@ local function Stats(link)
     return nil
 end
 
+-- Gewichtung: eigener Build (falls er eigene Werte hat), sonst Klasse, sonst Zauberer-Standard
+function ns.WeightsOf(C)
+    local b = C and ns.ActiveBuild(C)
+    return (b and b.weights) or (C and C.weights) or WEIGHTS
+end
+
 local function Score(stats)
     if not stats then return 0 end
     local sum = 0
-    for k, w in pairs((ns.C and ns.C.weights) or WEIGHTS) do sum = sum + (stats[k] or 0) * w end
+    for k, w in pairs(ns.WeightsOf(ns.C)) do sum = sum + (stats[k] or 0) * w end
     return sum
 end
 
@@ -1017,6 +1027,57 @@ local function CreateMainFrame()
     return f
 end
 
+----------------------------------------------------------------------
+-- Quest-Status: steht die Quest im Log oder ist sie schon abgeschlossen?
+-- Quest-ID aus SOURCE_LOCS (qid) oder gelernt, sobald die Quest einmal im Log stand.
+----------------------------------------------------------------------
+local questLog, questDirty = { names = {}, ids = {} }, true
+local function ScanQuestLog()
+    questDirty = false
+    wipe(questLog.names); wipe(questLog.ids)
+    local n = (C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetNumQuestLogEntries())
+        or (GetNumQuestLogEntries and GetNumQuestLogEntries()) or 0
+    for i = 1, n do
+        local title, isHeader, qid
+        if C_QuestLog and C_QuestLog.GetInfo then
+            local info = C_QuestLog.GetInfo(i)
+            if info then title, isHeader, qid = info.title, info.isHeader, info.questID end
+        elseif GetQuestLogTitle then
+            local t, _, _, h, _, _, _, id = GetQuestLogTitle(i)
+            title, isHeader, qid = t, h, id
+        end
+        if title and not isHeader then
+            local key = title:lower()
+            questLog.names[key] = true
+            if qid and qid > 0 then
+                questLog.ids[qid] = true
+                if LevelGuideDB then
+                    LevelGuideDB.questIds = LevelGuideDB.questIds or {}
+                    LevelGuideDB.questIds[key] = qid
+                end
+            end
+        end
+    end
+end
+function ns.MarkQuestLogDirty() questDirty = true end
+
+local IsQuestDone = (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or IsQuestFlaggedCompleted
+
+-- Rückgabe: "log", "done" oder nil
+function ns.QuestStatus(src)
+    if not src or not src:find("^Quest: ") then return nil end
+    if questDirty then pcall(ScanQuestLog) end
+    local name = (src:match("^Quest: (.-) %([^%(%)]+%)$") or src:match("^Quest: (.+)$") or ""):lower()
+    local loc = FindLocation(src)
+    local id = (loc and loc.qid) or (LevelGuideDB and LevelGuideDB.questIds and LevelGuideDB.questIds[name])
+    if (id and questLog.ids[id]) or questLog.names[name] then return "log" end
+    if id and IsQuestDone then
+        local ok, done = pcall(IsQuestDone, id)
+        if ok and done then return "done" end
+    end
+    return nil
+end
+
 local function FillRow(row, item)
     local name, quality, ilvl = ItemData(item.id)
     row.btn.itemId = item.id
@@ -1030,14 +1091,22 @@ local function FillRow(row, item)
     else
         row.name:SetText(GREY .. "Item " .. item.id .. " lädt ..." .. R)
     end
-    row.src:SetText(item.src or "")
-    local text, upgrade
+    local text, upgrade, qstate
     if ns.viewClass and ns.ownClass and ns.viewClass ~= ns.ownClass then
         -- fremde Klasse: kein Vergleich mit deiner eigenen Ausrüstung
         text, upgrade = "", false
     else
         text, upgrade = GearStatus(item)
+        -- Quest-Status nur für die eigene Fraktion
+        if (ns.viewFaction or ns.faction) == ns.faction then qstate = ns.QuestStatus(item.src) end
     end
+    local srcText = item.src or ""
+    if qstate == "log" then
+        srcText = srcText .. GREEN .. "  · im Questlog" .. R
+    elseif qstate == "done" then
+        srcText = srcText .. GREY .. "  · Quest erledigt" .. R
+    end
+    row.src:SetText(srcText)
     row.status:SetText(text)
     -- Akzentstreifen: Gold = Upgrade, Grün = angelegt, Blau = sonst
     if upgrade then
@@ -1047,7 +1116,8 @@ local function FillRow(row, item)
     else
         row.accent:SetColorTexture(0.25, 0.55, 0.9, 0.6)
     end
-    row:SetAlpha(IsDone(item.id) and 0.45 or 1)
+    -- abgehakt: stark ausgegraut; Quest schon erledigt (Belohnung verpasst oder anders gewählt): leicht ausgegraut
+    row:SetAlpha(IsDone(item.id) and 0.45 or (qstate == "done" and not text:find("Angelegt") and 0.6) or 1)
     row:Show()
     return upgrade
 end
@@ -1916,6 +1986,8 @@ events:RegisterEvent("CHARACTER_POINTS_CHANGED")
 events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 events:RegisterEvent("BAG_UPDATE_DELAYED")
 events:RegisterEvent("TRAINER_SHOW")
+events:RegisterEvent("QUEST_LOG_UPDATE")
+events:RegisterEvent("QUEST_TURNED_IN")
 
 ----------------------------------------------------------------------
 -- Talent-Reihenfolge: nächster Punkt laut Guide
@@ -2031,6 +2103,11 @@ events:SetScript("OnEvent", function(_, event, arg1)
     end
     if event == "TRAINER_SHOW" then
         TrainerCheck()
+        return
+    end
+    if event == "QUEST_LOG_UPDATE" or event == "QUEST_TURNED_IN" then
+        ns.MarkQuestLogDirty()
+        if frame and frame:IsShown() then QueueRefresh() end
         return
     end
     if event == "PLAYER_LOGIN" then

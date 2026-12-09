@@ -52,7 +52,8 @@ Rechtsklick auf den Minimap-Knopf öffnet das Optionsmenü.
 - **Builds:** mehrere Talent-Builds pro Klasse, teils mit eigener Ausrüstungsliste und Tipps.
 - **Talente:** Punkte pro Baum gegen das Ziel, nächster Punkt laut Reihenfolge, freie Punkte.
 - **Fortschrittsbalken** pro Abschnitt mit Prozentanzeige.
-- **Werte-Vergleich** mit klassenabhängiger Gewichtung, Beute-Hinweis „Anlegen?“, Auto-Abhaken.
+- **Quest-Status** am Item: „im Questlog“ oder „Quest erledigt“ (dann leicht ausgegraut).
+- **Werte-Vergleich** mit Gewichtung passend zu Klasse und Build, Beute-Hinweis „Anlegen?“, Auto-Abhaken.
 - **Questgeber und Dungeon-Eingänge** mit Wegpunkt (Koordinaten: Wowhead WoW Forever, noch nicht für alle Quests).
 - **Lehrer-Hinweis**, Dungeon-Tipps, Kompakt-Leiste, Tooltip-Hinweis „empfohlen auf Stufe X“.
 
@@ -120,7 +121,8 @@ Right-clicking the minimap button opens the options menu.
 - **Builds:** several talent builds per class, some with their own gear list and tips.
 - **Talents:** points per tree compared to the target, next point according to the talent order, unspent points.
 - **Progress bars** for each section with a percentage.
-- **Stat comparison** with class-based weights, an "Equip?" loot hint and auto-check.
+- **Quest status** on each item: "in quest log" or "quest completed" (then slightly greyed out).
+- **Stat comparison** with weights matched to your class and build, an "Equip?" loot hint and auto-check.
 - **Quest givers and dungeon entrances** with waypoints (coordinates: Wowhead WoW Forever, not yet for every quest).
 - **Trainer reminder**, dungeon tips, compact bar, tooltip hint "recommended at level X".
 
