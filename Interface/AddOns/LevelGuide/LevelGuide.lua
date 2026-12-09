@@ -362,6 +362,7 @@ local SHORT = {
     { "MP5",  { "ITEM_MOD_MANA_REGENERATION_SHORT" } },
     { "Vert", { "ITEM_MOD_DEFENSE_SKILL_RATING_SHORT" } },
     { "Ausd", { "ITEM_MOD_STAMINA_SHORT" } },
+    { "DPS",  { "ITEM_MOD_DAMAGE_PER_SECOND_SHORT" } },
 }
 
 local function Stats(link)
@@ -377,10 +378,29 @@ function ns.WeightsOf(C)
     return (b and b.weights) or (C and C.weights) or WEIGHTS
 end
 
-local function Score(stats)
+-- Waffen-DPS: zählt für Nahkämpfer viel, für Zauberer nur beim Zauberstab, für Druiden (Gestalten) nicht
+local RANGED_LOC = { INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true }
+function ns.DpsWeight(C, equipLoc)
+    if not C or C == ns.CLASSES.DRUID then return 0 end
+    local w = ns.WeightsOf(C)
+    local melee = math.max(w.ITEM_MOD_STRENGTH_SHORT or 0, w.ITEM_MOD_AGILITY_SHORT or 0)
+    local ranged = RANGED_LOC[equipLoc or ""]
+    if melee < 0.6 then return (equipLoc == "INVTYPE_RANGEDRIGHT") and 2 or 0 end
+    if C == ns.CLASSES.HUNTER then return ranged and melee * 5 or melee * 1.5 end
+    return ranged and melee or melee * 5
+end
+
+-- Wertung eines Items; C = Klasse (Standard: angezeigte Klasse), link für den DPS-Anteil
+local function Score(stats, link, C)
     if not stats then return 0 end
+    C = C or ns.C
     local sum = 0
-    for k, w in pairs(ns.WeightsOf(ns.C)) do sum = sum + (stats[k] or 0) * w end
+    for k, w in pairs(ns.WeightsOf(C)) do sum = sum + (stats[k] or 0) * w end
+    local dps = stats.ITEM_MOD_DAMAGE_PER_SECOND_SHORT
+    if dps and link then
+        local _, _, _, equipLoc = GetItemInfoInstant(link)
+        sum = sum + dps * ns.DpsWeight(C, equipLoc)
+    end
     return sum
 end
 
@@ -395,35 +415,38 @@ local function DeltaText(new, old)
     local parts = {}
     for _, e in ipairs(SHORT) do
         local d = StatValue(new, e[2]) - StatValue(old, e[2])
-        if d ~= 0 then parts[#parts + 1] = (d > 0 and "+" or "") .. d .. " " .. e[1] end
+        if math.abs(d) >= 0.05 then
+            local num = (d == math.floor(d)) and tostring(d) or string.format("%.1f", d)
+            parts[#parts + 1] = (d > 0 and "+" or "") .. num .. " " .. e[1]
+        end
     end
     return table.concat(parts, ", ")
 end
 
 -- Bewertet das schwächste getragene Teil in den angegebenen Plätzen
-local function EquippedWorst(slots)
-    local worstScore, worstStats, worstIlvl, empty
+local function EquippedWorst(slots, C)
+    local worstScore, worstStats, worstIlvl, empty, worstLink
     for _, slot in ipairs(slots) do
         local link = GetInventoryItemLink("player", slot)
         if not link then
             empty = true
         else
             local st = Stats(link)
-            local sc = Score(st)
+            local sc = Score(st, link, C)
             if not worstScore or sc < worstScore then
-                worstScore, worstStats = sc, st
+                worstScore, worstStats, worstLink = sc, st, link
                 local _, _, _, il = GetItemInfo(link)
                 worstIlvl = il or 0
             end
         end
     end
-    return empty, worstScore or 0, worstStats, worstIlvl or 0
+    return empty, worstScore or 0, worstStats, worstIlvl or 0, worstLink
 end
 
 -- Vergleicht ein Item (Link) mit dem Getragenen. Rückgabe: istBesser, Text
 local function CompareLink(link, slots)
     local newStats = Stats(link)
-    local newScore = Score(newStats)
+    local newScore = Score(newStats, link)
     local empty, oldScore, oldStats, oldIlvl = EquippedWorst(slots)
     if empty then return true, "Slot leer" end
     if newScore > 0 or oldScore > 0 then
@@ -1680,6 +1703,10 @@ local function BuildOptionsMenu()
     Toggle("Auto-Abhaken", function() return LevelGuideDB.autoDone ~= false end, function() Slash("auto") end)
     Toggle("Beute-Hinweis", function() return LevelGuideDB.lootHint ~= false end, function() Slash("beute") end)
     Toggle("Tooltip-Hinweis", function() return LevelGuideDB.tooltip ~= false end, function() Slash("tooltip") end)
+    if ns.EvaluateGear then -- nur mit Modul LevelGuide_Gear
+        Toggle("Upgrade im Tooltip", function() return LevelGuideDB.gearTip ~= false end, function() Slash("upgrade") end)
+        Toggle("Questbelohnung wählen", function() return LevelGuideDB.questPick ~= false end, function() Slash("quest") end)
+    end
     Toggle("Kompakt-Leiste", function() return LevelGuideDB.showMini and true or false end, function() ns.ToggleMini() end)
     Toggle("Abgehakte zeigen", function() return LevelGuideCharDB.showDone and true or false end, function()
         LevelGuideCharDB.showDone = not LevelGuideCharDB.showDone
@@ -1804,8 +1831,8 @@ local EQUIP_SLOTS = {
     INVTYPE_FEET = { 8 }, INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 },
     INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 }, INVTYPE_CLOAK = { 15 },
     INVTYPE_WEAPON = { 16 }, INVTYPE_WEAPONMAINHAND = { 16 }, INVTYPE_2HWEAPON = { 16 },
-    INVTYPE_HOLDABLE = { 17 }, INVTYPE_WEAPONOFFHAND = { 17 },
-    INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 },
+    INVTYPE_HOLDABLE = { 17 }, INVTYPE_WEAPONOFFHAND = { 17 }, INVTYPE_SHIELD = { 17 },
+    INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 },
 }
 -- Was ein Magier tragen kann: Stoff und Schmuck, Stäbe, Dolche, Einhandschwerter, Zauberstäbe
 local MAGE_WEAPONS = { [7] = true, [10] = true, [15] = true, [19] = true }
@@ -1874,6 +1901,18 @@ local scanReady = false
 local GetNumSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
 local GetSlotLink = (C_Container and C_Container.GetContainerItemLink) or GetContainerItemLink
 
+-- Kann die Klasse das Item tragen (Rüstungsart/Waffe, ohne Stufe)? Rückgabe: Plätze oder nil
+function ns.UsableSlots(link, C, level)
+    local _, _, _, equipLoc, _, classID, subID = GetItemInfoInstant(link)
+    local slots = EQUIP_SLOTS[equipLoc or ""]
+    if not slots or not C then return nil end
+    level = level or UnitLevel("player")
+    local a = classID == 4 and C.armor and C.armor[subID]
+    local armorOK = a and (a == true or level >= a)
+    if armorOK or (classID == 2 and C.weapons and C.weapons[subID]) then return slots, equipLoc end
+    return nil, equipLoc
+end
+
 local function ScanBags()
     if not scanReady or LevelGuideDB.lootHint == false or not GetNumSlots then return end
     local level = UnitLevel("player")
@@ -1881,11 +1920,9 @@ local function ScanBags()
         for slot = 1, (GetNumSlots(bag) or 0) do
             local link = GetSlotLink(bag, slot)
             if link and not announced[link] then
-                local id, _, _, equipLoc, _, classID, subID = GetItemInfoInstant(link)
-                local slots = EQUIP_SLOTS[equipLoc or ""]
-                local C = ns.C
-                local armorOK = classID == 4 and C.armor[subID] and (C.armor[subID] == true or level >= C.armor[subID])
-                local usable = slots and (armorOK or (classID == 2 and C.weapons[subID]))
+                local id = GetItemInfoInstant(link)
+                local slots = ns.UsableSlots(link, ns.C, level)
+                local usable = slots
                 local name, _, _, _, minLevel = GetItemInfo(link)
                 if usable and name and (minLevel or 0) <= level then
                     announced[link] = true
@@ -1944,6 +1981,14 @@ local function AutoCheck(quiet)
     ns.Refresh()
 end
 ns.AutoCheck = AutoCheck
+
+-- Schnittstelle für Zusatz-Module (eigene Addons mit "## Dependencies: LevelGuide", z. B. LevelGuide_Gear)
+LevelGuideAPI = ns
+ns.Gear = {
+    Stats = Stats, Score = Score, DeltaText = DeltaText, EquippedWorst = EquippedWorst,
+    InGuide = InGuide, Print = Print,
+    colors = { GOLD = GOLD, GREEN = GREEN, GREY = GREY, R = R, NAME = NAME },
+}
 
 local pendingScan = false
 local function QueueScan()
@@ -2418,6 +2463,14 @@ SlashCmdList.LEVELGUIDE = function(msg)
     elseif msg == "beute" then
         LevelGuideDB.lootHint = (LevelGuideDB.lootHint == false)
         Print("Beute-Hinweis " .. (LevelGuideDB.lootHint and "an" or "aus") .. ".")
+    elseif (msg == "upgrade" or msg == "quest") and not ns.EvaluateGear then
+        Print("Das Modul " .. GOLD .. "LevelGuide_Gear" .. R .. " ist nicht geladen (in der Addon-Liste aktivieren).")
+    elseif msg == "upgrade" then
+        LevelGuideDB.gearTip = (LevelGuideDB.gearTip == false)
+        Print("Upgrade-Anzeige im Tooltip " .. (LevelGuideDB.gearTip and "an" or "aus") .. ".")
+    elseif msg == "quest" then
+        LevelGuideDB.questPick = (LevelGuideDB.questPick == false)
+        Print("Questbelohnungs-Empfehlung " .. (LevelGuideDB.questPick and "an" or "aus") .. ".")
     elseif msg == "build" then
         ns.ShowBuildChooser()
     elseif msg == "auto" then
@@ -2437,6 +2490,9 @@ SlashCmdList.LEVELGUIDE = function(msg)
         Print(GOLD .. "/lg" .. R .. " Fenster  ·  " .. GOLD .. "/lg minimap" .. R .. " Knopf an/aus  ·  " .. GOLD .. "/lg reset" .. R .. " Positionen zurücksetzen")
         Print(GOLD .. "/lg beute" .. R .. " Beute-Hinweis an/aus  ·  " .. GOLD .. "/lg dungeons" .. R .. " Dungeon-Tipps im Chat")
         Print(GOLD .. "/lg tooltip" .. R .. " Stufen-Hinweis im Item-Tooltip an/aus  ·  " .. GOLD .. "/lg auto" .. R .. " Auto-Abhaken an/aus  ·  " .. GOLD .. "/lg build" .. R .. " Build wählen")
+        if ns.EvaluateGear then
+            Print(GOLD .. "/lg upgrade" .. R .. " Upgrade-Anzeige im Tooltip an/aus  ·  " .. GOLD .. "/lg quest" .. R .. " Empfehlung bei Questbelohnungen an/aus")
+        end
         Print(GOLD .. "/lg leiste" .. R .. " Kompakt-Leiste  ·  " .. GOLD .. "/lg groesse 80" .. R .. "  ·  " .. GOLD .. "/lg transparenz 70" .. R)
         Print(GOLD .. "/lg check" .. R .. " Selbsttest: prüft Listen, Builds und Talent-Reihenfolgen")
     else

@@ -334,11 +334,9 @@ CL.PRIEST.bandsAlliance = AB(CL.PRIEST.bands, [[
 5|2959|F|Vendor: Sheddle Glossgleam (City of Dalaran)
 5|248008|M|Quest: Rare Books (Elwynn Forest)
 5|263428|D|Quest: A Magical Affront (Zephras Isle)
-5|11287|D|Crafted: Enchanting
 ]] .. CLOTH_10 .. [[
 10|5587|M|Quest: Ursal the Mauler (Teldrassil)
 10|263428|D|Quest: A Magical Affront (Zephras Isle)
-10|11287|D|Crafted: Enchanting
 15|270227|N|The Hall of Thanes: Faldrim Anvilmar
 15|271097|B|The Hall of Thanes: Faldrim Anvilmar
 15|270261|C|The Hall of Thanes: Durgen Dirgehammer
@@ -508,7 +506,6 @@ CL.WARRIOR.bandsAlliance = AB(CL.WARRIOR.bands, [[
 10|263405|T|Quest: Confront Lorthuna (Zephras Isle)
 10|263340|L|Quest: Tower Defense (Zephras Isle)
 10|273875|F|Quest: Confront Lorthuna (Zephras Isle)
-10|281268|R|Quest: Forgotten Loa Idols (Durotar)
 10|6979|M|Quest: Dead-tooth Jack
 10|275290|O|Quest: The Skybreaker Bulwark
 10|276685|D|Quest: Rare Books (Elwynn Forest)
@@ -519,7 +516,6 @@ CL.WARRIOR.bandsAlliance = AB(CL.WARRIOR.bands, [[
 15|270230|T|The Hall of Thanes: Magmatus
 15|270260|L|The Hall of Thanes: Durgen Dirgehammer
 15|270229|F|The Hall of Thanes: Plunder
-15|281268|R|Quest: Forgotten Loa Idols (Durotar)
 15|270256|M|The Hall of Thanes: Durgen Dirgehammer
 15|6187|O|Quest: In Defense of the King's Lands (Loch Modan)
 15|279894|D|Quest: Old Ironforge Incursion (The Hall of Thanes)

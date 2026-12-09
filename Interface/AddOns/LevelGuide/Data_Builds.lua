@@ -604,7 +604,8 @@ A|15|271096|W|The Hall of Thanes: Faldrim Anvilmar
 H|15|14148|W|Ragefire Chasm: Taragaman the Hungerer
 A|15|280096|G|Quest: Important Heirlooms (The Hall of Thanes)
 H|15|281315|G|Quest: Arugal's Folly (Silverpine Forest)
-B|15|3344|T|Quest: Captain Sander's Hidden Treasure (Westfall)
+A|15|3344|T|Quest: Captain Sander's Hidden Treasure (Westfall)
+H|15|10820|T|Quest: Mura Runetotem (The Barrens)
 A|15|12295|L|Quest: Red Leather Bandanas (Westfall)
 H|15|15449|L|Quest: The Power to Destroy... (Ragefire Chasm)
 B|15|263406|F|Quest: Confront Lorthuna (Zephras Isle)
@@ -1869,7 +1870,7 @@ H|10|286731|T|Quest: Threat from Below (Durotar)
 B|10|263340|L|Quest: Tower Defense (Zephras Isle)
 A|10|273875|F|Quest: Confront Lorthuna (Zephras Isle)
 H|10|281285|F|Quest: Hides for the Forsaken (Tirisfal Glades)
-B|10|281268|R|Quest: Forgotten Loa Idols (Durotar)
+H|10|281268|R|Quest: Forgotten Loa Idols (Durotar)
 A|10|1009|M|Quest: A Pilot's Revenge (Dun Morogh)
 H|10|246164|M|Quest: Murlocs at the Gates
 A|10|5593|O|Quest: Mist (Teldrassil)
@@ -1888,7 +1889,7 @@ A|15|270260|L|The Hall of Thanes: Durgen Dirgehammer
 H|15|6480|L|Quest: Deviate Hides (Wailing Caverns)
 A|15|15406|F|Quest: Fruit of the Sea (Darkshore)
 H|15|5320|F|Quest: Stolen Booty (The Barrens)
-B|15|281268|R|Quest: Forgotten Loa Idols (Durotar)
+H|15|281268|R|Quest: Forgotten Loa Idols (Durotar)
 A|15|270256|M|The Hall of Thanes: Durgen Dirgehammer
 H|15|15445|M|Quest: Hidden Enemies (Orgrimmar)
 A|15|6187|O|Quest: In Defense of the King's Lands (Loch Modan)

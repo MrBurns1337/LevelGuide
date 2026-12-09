@@ -14,6 +14,8 @@
    (aus diesem Repo über **Code → Download ZIP**, oder `LevelGuide-x.y.z.zip` aus dem Paket dort entpacken).
    Danach liegt das Add-on hier: `<Client-Ordner>\Interface\AddOns\LevelGuide`
    (Im Ordner `LevelGuide` müssen direkt `LevelGuide.toc`, `LevelGuide.lua` und `Data.lua` liegen.)
+   Optional das Modul `Interface\AddOns\LevelGuide_Gear` genauso daneben kopieren (Gear-Bewerter, braucht LevelGuide);
+   es lässt sich in der Addon-Liste einzeln an- und abschalten.
 2. **Umstieg von ArkanGuide (bis 2.12.0):** den alten Ordner `Interface\AddOns\ArkanGuide` löschen, sonst laufen beide.
    Einstellungen und Haken übernimmt man, indem man in `WTF\Account\<Konto>\SavedVariables` und
    `WTF\Account\<Konto>\<Server>\<Charakter>\SavedVariables` die Datei `ArkanGuide.lua` nach `LevelGuide.lua` kopiert
@@ -26,6 +28,7 @@
 ### Inhalt
 
 - `Interface\AddOns\LevelGuide` – das Add-on
+- `Interface\AddOns\LevelGuide_Gear` – optionales Modul: Gear-Bewerter
 - `Tools` – Skripte für Minimap- und Addon-Listen-Icon
 
 ### Befehle
@@ -40,6 +43,7 @@
 | `/lg dungeons` | Dungeon-Tipps im Chat |
 | `/lg check` | Selbsttest: prüft Listen, Builds und Talent-Reihenfolgen |
 | `/lg beute` · `/lg auto` · `/lg tooltip` | Beute-Hinweis, Auto-Abhaken, Stufen-Hinweis im Tooltip an/aus |
+| `/lg upgrade` · `/lg quest` | Upgrade-Anzeige im Tooltip, Empfehlung bei Questbelohnungen an/aus |
 | `/lg groesse 80` · `/lg transparenz 70` | Größe und Deckkraft |
 | `/lg minimap` · `/lg reset` | Minimap-Knopf an/aus · Positionen zurücksetzen |
 | `/lg help` | Befehlsübersicht |
@@ -54,6 +58,7 @@ Rechtsklick auf den Minimap-Knopf öffnet das Optionsmenü.
 - **Fortschrittsbalken** pro Abschnitt mit Prozentanzeige.
 - **Quest-Status** am Item: „im Questlog“ oder „Quest erledigt“ (dann leicht ausgegraut).
 - **Werte-Vergleich** mit Gewichtung passend zu Klasse und Build, Beute-Hinweis „Anlegen?“, Auto-Abhaken.
+- **Gear-Bewerter** (Modul `LevelGuide_Gear`): jeder Item-Tooltip zeigt „Upgrade +18 %“ bzw. „schlechter -9 %“ gegenüber dem Getragenen (mit Werte-Unterschied, Waffen-DPS, Zweihänder gegen Waffe + Nebenhand). Bei Questbelohnungen wird die beste Wahl markiert und im Chat genannt – gibt es kein Upgrade, die Belohnung mit dem höchsten Händlerpreis.
 - **Questgeber und Dungeon-Eingänge** mit Wegpunkt (Koordinaten: Wowhead WoW Forever, noch nicht für alle Quests).
 - **Lehrer-Hinweis**, Dungeon-Tipps, Kompakt-Leiste, Tooltip-Hinweis „empfohlen auf Stufe X“.
 
@@ -83,6 +88,8 @@ MIT – siehe [LICENSE](LICENSE).
    (from this repo via **Code → Download ZIP**, or unzip `LevelGuide-x.y.z.zip` from the package there).
    The add-on then lives here: `<client folder>\Interface\AddOns\LevelGuide`
    (`LevelGuide.toc`, `LevelGuide.lua` and `Data.lua` must sit directly inside the `LevelGuide` folder.)
+   Optionally copy the module `Interface\AddOns\LevelGuide_Gear` next to it the same way (gear rater, needs LevelGuide);
+   it can be switched on and off on its own in the add-on list.
 2. **Upgrading from ArkanGuide (up to 2.12.0):** delete the old folder `Interface\AddOns\ArkanGuide`, otherwise both will run.
    To keep your settings and checkmarks, copy `ArkanGuide.lua` to `LevelGuide.lua` in both
    `WTF\Account\<account>\SavedVariables` and `WTF\Account\<account>\<realm>\<character>\SavedVariables`,
@@ -95,6 +102,7 @@ MIT – siehe [LICENSE](LICENSE).
 ### Contents
 
 - `Interface\AddOns\LevelGuide` – the add-on
+- `Interface\AddOns\LevelGuide_Gear` – optional module: gear rater
 - `Tools` – scripts for the minimap and add-on list icons
 
 ### Commands
@@ -109,6 +117,7 @@ MIT – siehe [LICENSE](LICENSE).
 | `/lg dungeons` | Dungeon tips in chat |
 | `/lg check` | Self-test: checks gear lists, builds and talent orders |
 | `/lg beute` · `/lg auto` · `/lg tooltip` | Toggle loot hint, auto-check, level hint in tooltips |
+| `/lg upgrade` · `/lg quest` | Toggle upgrade display in tooltips, quest reward recommendation |
 | `/lg groesse 80` · `/lg transparenz 70` | Size and opacity |
 | `/lg minimap` · `/lg reset` | Toggle minimap button · reset positions |
 | `/lg help` | List of commands |
@@ -123,6 +132,7 @@ Right-clicking the minimap button opens the options menu.
 - **Progress bars** for each section with a percentage.
 - **Quest status** on each item: "in quest log" or "quest completed" (then slightly greyed out).
 - **Stat comparison** with weights matched to your class and build, an "Equip?" loot hint and auto-check.
+- **Gear rater** (module `LevelGuide_Gear`): every item tooltip shows "Upgrade +18 %" or "schlechter -9 %" (worse) compared to what you wear (with stat difference, weapon DPS, two-hander vs. weapon + off-hand). Quest rewards: the best choice is marked and named in chat – if none is an upgrade, the one that sells for the most.
 - **Quest givers and dungeon entrances** with waypoints (coordinates: Wowhead WoW Forever, not yet for every quest).
 - **Trainer reminder**, dungeon tips, compact bar, tooltip hint "recommended at level X".
 

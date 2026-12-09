@@ -9,8 +9,6 @@ local FINGER = { 11, 12 }
 local TRINKET = { 13, 14 }
 local BACK, MAINHAND, OFFHAND, RANGED = 15, 16, 17, 18
 
-ns.TARGET = { arcane = 38, fire = 10, frost = 3 }
-
 local function I(id, part, slots, src)
     if type(slots) == "number" then slots = { slots } end
     return { id = id, part = part, slots = slots, src = src }
@@ -24,7 +22,19 @@ ns.BANDS = {
             "Basiszauber leveln, Mana sparen",
             "Zauberstab für Gegner mit wenig Leben nutzen",
         },
-        sets = {},
+        sets = {
+            -- Stufe 5 wie Feuer/Frost-Liste (Horde-Spalte)
+            [5] = {
+                I(4958,   "Rücken",     BACK,     "Quest: Rite of Vision (Mulgore)"),
+                I(4916,   "Brust",      CHEST,    "Quest: Sarkoth (Durotar)"),
+                I(6060,   "Handgelenk", WRIST,    "Quest: The Damned (Tirisfal Glades)"),
+                I(12299,  "Hände",      HANDS,    "Quest: Proof of Demise (Tirisfal Glades)"),
+                I(4919,   "Gürtel",     WAIST,    "Quest: Sting of the Scorpid (Durotar)"),
+                I(263422, "Beine",      LEGS,     "Quest: The Criminal Element (Zephras Isle)"),
+                I(2959,   "Füße",       FEET,     "Händler: Sheddle Glossgleam (City of Dalaran)"),
+                I(11287,  "Zauberstab", RANGED,   "Hergestellt: Verzauberkunst"),
+            },
+        },
     },
     {
         min = 10, max = 19, title = "Erste Talentpunkte",
