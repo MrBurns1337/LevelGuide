@@ -1,9 +1,0 @@
-## Interface: 16001
-## Title: |cff6fb6ffLevel|r|cffffd100Guide|r - Gear
-## Notes: Modul für LevelGuide: Upgrade-Anzeige im Item-Tooltip und Empfehlung bei Questbelohnungen
-## Author: LevelGuide
-## Version: 1.0.0
-## Dependencies: LevelGuide
-## IconTexture: Interface\AddOns\LevelGuide\Media\icon
-
-LevelGuide_Gear.lua

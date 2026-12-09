@@ -77,7 +77,6 @@ end
 local DEFAULTS = { minimapAngle = 210, showMinimap = true }
 
 local frame, rows, viewIndex, pinned = nil, {}, nil, false
-local lastBand
 
 -- Kompatibilität: moderne Clients haben viele Item-Funktionen nach C_Item verschoben
 local C_Item = C_Item or {}
@@ -89,10 +88,6 @@ local GetItemQualityColor = C_Item.GetItemQualityColor or GetItemQualityColor
 ----------------------------------------------------------------------
 -- Hilfsfunktionen
 ----------------------------------------------------------------------
-local function Print(msg)
-    DEFAULT_CHAT_FRAME:AddMessage(NAME .. ": " .. msg)
-end
-
 local function BandIndexForLevel(level)
     for i, b in ipairs(ns.BANDS) do
         if level >= b.min and level <= b.max then return i end
@@ -165,24 +160,6 @@ local function NewSpent(tab)
     end
     return nil
 end
-ns.DebugTalentQuery = function()
-    if not (CSI and CSI.GetTalentInfo) then return "C_SpecializationInfo.GetTalentInfo fehlt" end
-    local out = {}
-    for si, make in ipairs(SHAPES) do
-        local ok, info = pcall(CSI.GetTalentInfo, make(1, 1))
-        local s = "Form " .. si .. ": "
-        if not ok then s = s .. "Fehler " .. tostring(info):sub(1, 80)
-        elseif type(info) == "table" then
-            local kv = {}
-            for k, v in pairs(info) do kv[#kv + 1] = tostring(k) .. "=" .. tostring(v) end
-            table.sort(kv)
-            s = s .. table.concat(kv, ", ")
-        else s = s .. tostring(info) end
-        out[#out + 1] = s
-    end
-    return table.concat(out, "\n")
-end
-
 -- So macht es Blizzards eigenes Classic-Talentfenster:
 -- C_SpecializationInfo.GetSpecializationInfo(tab, inspect, pet, nil, nil, gruppe) -> 7. Wert = verteilte Punkte
 local function BlizzSpent(tab)
@@ -253,7 +230,6 @@ local function TraitSpent()
     traitCache, traitTime = res, (GetTime and GetTime() or 0)
     return res
 end
-ns.TraitDebug = function() TraitSpent(); return traitInfo end
 
 local function SpentPoints(tab)
     local tr = TraitSpent()
@@ -465,7 +441,7 @@ local function IsDone(id)
     return LevelGuideCharDB and LevelGuideCharDB.done and LevelGuideCharDB.done[id]
 end
 
--- Fortschrittsbalken mit Prozentzahl in der Mitte (Fenster und Kompakt-Leiste)
+-- Fortschrittsbalken mit Prozentzahl in der Mitte
 function ns.CreateProgressBar(parent)
     local bar = CreateFrame("StatusBar", nil, parent, "BackdropTemplate")
     bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
@@ -569,21 +545,14 @@ end
 
 function ns.ShowSource(item)
     local loc = FindLocation(item.src)
-    local name = GetItemInfo(item.id) or ("Item " .. item.id)
-    if not loc then
-        Print("Für " .. GOLD .. name .. R .. " ist noch kein Ort hinterlegt. Quelle: " .. (item.src or "unbekannt"))
-        return
-    end
+    if not loc then return end
     local mapID
     if loc.map and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(loc.map) then
         mapID = loc.map
     else
         mapID = FindMapID(loc.zones)
     end
-    if not mapID then
-        Print("Zone für " .. GOLD .. loc.label .. R .. " nicht gefunden (" .. table.concat(loc.zones, " / ") .. ").")
-        return
-    end
+    if not mapID then return end
 
     if loc.x and loc.y and C_Map.SetUserWaypoint and UiMapPoint then
         local point = UiMapPoint.CreateFromCoordinates(mapID, loc.x / 100, loc.y / 100)
@@ -591,9 +560,6 @@ function ns.ShowSource(item)
         if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
             C_SuperTrack.SetSuperTrackedUserWaypoint(true)
         end
-        Print(GOLD .. name .. R .. ": Wegpunkt gesetzt bei " .. loc.label .. " (" .. loc.x .. ", " .. loc.y .. ").")
-    else
-        Print(GOLD .. name .. R .. ": " .. loc.label .. ". Genaue Koordinaten fehlen noch, die Zonenkarte ist geöffnet.")
     end
 
     if OpenWorldMap then
@@ -686,8 +652,6 @@ local function CreateRow(parent, index)
             -- von Hand wieder in die Liste genommen: nicht erneut automatisch abhaken
             LevelGuideCharDB.noAuto = LevelGuideCharDB.noAuto or {}
             LevelGuideCharDB.noAuto[self.itemId] = (not done[self.itemId]) or nil
-            local name = GetItemInfo(self.itemId) or ("Item " .. self.itemId)
-            Print(GOLD .. name .. R .. (done[self.itemId] and " abgehakt." or " wieder in der Liste."))
             ns.Refresh()
         elseif IsModifiedClick and IsModifiedClick("CHATLINK") and self.itemId then
             local _, link = GetItemInfo(self.itemId)
@@ -884,10 +848,16 @@ local function CreateMainFrame()
     logo:SetPoint("RIGHT", f.title, "LEFT", -5, 0)
     f.title:SetText(TitleText(ns.viewClass))
 
-    -- Optik: kleiner / größer, Kompakt-Leiste; Shift + Mausrad = Transparenz
+    -- Optik: kleiner / größer; Shift + Mausrad = Transparenz
     local function look(dScale)
         LevelGuideDB.scale = math.max(0.6, math.min(1.5, (LevelGuideDB.scale or 1) + dScale))
         ns.ApplyLook()
+    end
+    local function lookTip(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Fenster kleiner / größer")
+        GameTooltip:AddLine("Shift + Mausrad: Transparenz", 0.7, 0.7, 0.7)
+        GameTooltip:Show()
     end
     f.smaller = ArcaneButton(f)
     f.smaller:SetSize(22, 18)
@@ -899,18 +869,10 @@ local function CreateMainFrame()
     f.bigger:SetPoint("LEFT", f.smaller, "RIGHT", 2, 0)
     f.bigger:SetText("+")
     f.bigger:SetScript("OnClick", function() look(0.1) end)
-    f.miniBtn = ArcaneButton(f)
-    f.miniBtn:SetSize(52, 18)
-    f.miniBtn:SetPoint("LEFT", f.bigger, "RIGHT", 4, 0)
-    f.miniBtn:SetText("Leiste")
-    f.miniBtn:SetScript("OnClick", function() ns.ToggleMini() end)
-    f.miniBtn:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Kompakt-Leiste an/aus")
-        GameTooltip:AddLine("-/+: Größe · Shift + Mausrad: Transparenz", 0.7, 0.7, 0.7)
-        GameTooltip:Show()
-    end)
-    f.miniBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    for _, b in ipairs({ f.smaller, f.bigger }) do
+        b:HookScript("OnEnter", lookTip)
+        b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    end
     f:EnableMouseWheel(true)
     f:SetScript("OnMouseWheel", function(_, delta)
         if not IsShiftKeyDown() then return end
@@ -1241,15 +1203,9 @@ ns.DungeonTips = DungeonTips
 -- Anzeige aktualisieren
 ----------------------------------------------------------------------
 local RefreshInner
-local lastError
 function ns.Refresh(levelOverride)
-    if ns.RefreshMini then pcall(ns.RefreshMini) end
     if not frame or not frame:IsShown() then return end
-    local ok, err = pcall(RefreshInner, levelOverride)
-    if not ok and err ~= lastError then
-        lastError = err
-        Print("|cffff5555Fehler:|r " .. tostring(err))
-    end
+    pcall(RefreshInner, levelOverride)
 end
 
 RefreshInner = function(levelOverride)
@@ -1406,125 +1362,10 @@ RefreshInner = function(levelOverride)
     frame.child:SetHeight(math.max(-y, 10))
 end
 
-----------------------------------------------------------------------
--- Kompakt-Leiste: freie Talentpunkte und die nächsten Upgrades
-----------------------------------------------------------------------
-local function CurrentSet(level)
-    local band = ns.BANDS[BandIndexForLevel(level)]
-    local best, key
-    for k, set in pairs(band.sets or {}) do
-        if k <= level and (not key or k > key) then best, key = set, k end
-    end
-    return best or {}
-end
-
-local mini
-local function CreateMini()
-    local m = CreateFrame("Frame", "LevelGuideMini", UIParent, "BackdropTemplate")
-    m:SetSize(240, 40)
-    m:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -240, -200)
-    m:SetMovable(true)
-    m:EnableMouse(true)
-    m:SetClampedToScreen(true)
-    m:RegisterForDrag("LeftButton")
-    m:SetScript("OnDragStart", m.StartMoving)
-    m:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        local p, _, rp, x, y = self:GetPoint()
-        LevelGuideDB.miniPos = { p, rp, x, y }
-    end)
-    m:SetScript("OnMouseUp", function(_, b) if b == "RightButton" then ns.Toggle() end end)
-    if m.SetBackdrop then
-        m:SetBackdrop({
-            bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-            edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 },
-        })
-        m:SetBackdropColor(0.04, 0.04, 0.04, 0.85)
-        m:SetBackdropBorderColor(0.8, 0.68, 0.35, 0.95)
-    end
-    m.text = m:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    m.text:SetPoint("TOPLEFT", 8, -7)
-    m.text:SetWidth(224)
-    m.text:SetJustifyH("LEFT")
-    m.text:SetSpacing(2)
-    m.progress = ns.CreateProgressBar(m)
-    m.progress:SetHeight(12)
-    m.progress:SetPoint("TOPLEFT", m.text, "BOTTOMLEFT", 0, -5)
-    m.progress:SetPoint("RIGHT", m, "RIGHT", -8, 0)
-    if LevelGuideDB.miniPos then
-        local p = LevelGuideDB.miniPos
-        m:ClearAllPoints()
-        m:SetPoint(p[1], UIParent, p[2], p[3], p[4])
-    end
-    m:SetScale(LevelGuideDB.scale or 1)
-    return m
-end
-
-local RefreshMiniInner
--- Die Leiste zeigt immer den eigenen Charakter, auch wenn im Fenster eine andere Klasse gewählt ist
-function ns.RefreshMini()
-    if not mini or not mini:IsShown() then return end
-    local viewC, viewBands = ns.C, ns.BANDS
-    if ns.own then ns.C = ns.own; ns.BANDS = ns.BandsOf(ns.own) end
-    local ok, err = pcall(RefreshMiniInner)
-    ns.C, ns.BANDS = viewC, viewBands
-    if not ok then error(err) end
-end
-
-RefreshMiniInner = function()
-    local level = UnitLevel("player")
-    local lines = { NAME .. GREY .. "  Stufe " .. level .. R }
-    local free = FreePoints()
-    local a, fi, fr = SpentPoints(1), SpentPoints(2), SpentPoints(3)
-    if free and free > 0 then
-        local nxt = a and fi and fr and ns.NextTalent(ns.C, a + fi + fr)
-        lines[#lines + 1] = GOLD .. free .. " Talentpunkt" .. (free > 1 and "e" or "") .. " frei!" .. R
-            .. (nxt and ("  |cffffffff" .. nxt.name .. R) or "")
-    elseif a and fi and fr then
-        local g = ns.C and ns.C.target
-        lines[#lines + 1] = a .. " / " .. fi .. " / " .. fr .. (g and (GREY .. "  (Ziel " .. table.concat(g, "/") .. ")" .. R) or "")
-    end
-    local shown = 0
-    for _, item in ipairs(CurrentSet(level)) do
-        if shown >= 3 then break end
-        if not IsDone(item.id) then
-            local text, upgrade = GearStatus(item)
-            if upgrade then
-                local name, quality = ItemData(item.id)
-                lines[#lines + 1] = QualityColor(quality) .. (name or ("Item " .. item.id)) .. R .. "  " .. text
-                shown = shown + 1
-            end
-        end
-    end
-    if shown == 0 then lines[#lines + 1] = GREEN .. "Keine offenen Upgrades" .. R end
-    local tips = DungeonTips(level)
-    local top = tips[1]
-    if top and not (top.min and top.min > level) then
-        lines[#lines + 1] = GREY .. "Dungeon: " .. R .. GOLD .. top.name .. R .. GREY .. " (" .. top.count
-            .. (top.count == 1 and " Teil)" or " Teile)") .. R
-    end
-    local trainer = ns.TrainerHint()
-    if trainer then lines[#lines + 1] = trainer end
-    mini.text:SetText(table.concat(lines, "\n"))
-    local hasBar = ns.SetProgress(mini.progress, CurrentSet(level))
-    mini:SetHeight(mini.text:GetStringHeight() + 16 + (hasBar and 17 or 0))
-end
-
-function ns.ToggleMini(force)
-    if not mini then mini = CreateMini() end
-    local show
-    if force ~= nil then show = force else show = not mini:IsShown() end
-    mini:SetShown(show)
-    LevelGuideDB.showMini = show
-    ns.RefreshMini()
-end
-
 -- Größe und Transparenz
 function ns.ApplyLook()
     local s, a = LevelGuideDB.scale or 1, LevelGuideDB.alpha or 1
     if frame then frame:SetScale(s); frame:SetAlpha(a) end
-    if mini then mini:SetScale(s); mini:SetAlpha(a) end
 end
 
 function ns.Browse(dir)
@@ -1555,19 +1396,11 @@ local function ChooseBuild(key)
     LevelGuideCharDB.build = key
     ns.ApplyBuild()
     ns.ApplyClass(ns.viewClass or ns.ownClass, true)
-    local b = ns.ActiveBuild(ns.own)
-    if b then
-        Print("Build: " .. GOLD .. b.name .. R .. GREY .. "  (" .. (ns.own.target and table.concat(ns.own.target, " / ") or "") .. ")" .. R
-            .. ". Talentziel, nächster Punkt und Tipps sind angepasst.")
-    end
 end
 
 function ns.ShowBuildChooser()
     local C = ns.own
-    if not C or not C.builds then
-        Print("Für deine Klasse gibt es noch keine Build-Auswahl.")
-        return
-    end
+    if not C or not C.builds then return end
     if buildFrame then buildFrame:Hide() end
     local f = CreateFrame("Frame", "LevelGuideBuildFrame", UIParent, "BackdropTemplate")
     buildFrame = f
@@ -1631,7 +1464,6 @@ StaticPopupDialogs["LEVELGUIDE_CLEARDONE"] = {
     OnAccept = function()
         LevelGuideCharDB.done = {}
         LevelGuideCharDB.noAuto = {}
-        Print("Alle Haken entfernt.")
         if ns.AutoCheck then ns.AutoCheck() end
         ns.Refresh()
     end,
@@ -1643,7 +1475,6 @@ StaticPopupDialogs["LEVELGUIDE_CLEARDONE"] = {
 
 local optMenu
 local function OnOff(v) return v and (GREEN .. "an" .. R) or ("|cffff5555" .. "aus" .. R) end
-local function Slash(cmd) SlashCmdList.LEVELGUIDE(cmd) end
 
 local function BuildOptionsMenu()
     local m = CreateFrame("Frame", "LevelGuideOptionsMenu", UIParent, "BackdropTemplate")
@@ -1700,14 +1531,16 @@ local function BuildOptionsMenu()
     end
     local function Gap() y = y - 6 end
 
-    Toggle("Auto-Abhaken", function() return LevelGuideDB.autoDone ~= false end, function() Slash("auto") end)
-    Toggle("Beute-Hinweis", function() return LevelGuideDB.lootHint ~= false end, function() Slash("beute") end)
-    Toggle("Tooltip-Hinweis", function() return LevelGuideDB.tooltip ~= false end, function() Slash("tooltip") end)
-    if ns.EvaluateGear then -- nur mit Modul LevelGuide_Gear
-        Toggle("Upgrade im Tooltip", function() return LevelGuideDB.gearTip ~= false end, function() Slash("upgrade") end)
-        Toggle("Questbelohnung wählen", function() return LevelGuideDB.questPick ~= false end, function() Slash("quest") end)
-    end
-    Toggle("Kompakt-Leiste", function() return LevelGuideDB.showMini and true or false end, function() ns.ToggleMini() end)
+    Toggle("Auto-Abhaken", function() return LevelGuideDB.autoDone ~= false end, function()
+        LevelGuideDB.autoDone = (LevelGuideDB.autoDone == false)
+        if LevelGuideDB.autoDone and ns.AutoCheck then ns.AutoCheck() end
+    end)
+    Toggle("Beute-Hinweis", function() return LevelGuideDB.lootHint ~= false end, function()
+        LevelGuideDB.lootHint = (LevelGuideDB.lootHint == false)
+    end)
+    Toggle("Tooltip-Hinweis", function() return LevelGuideDB.tooltip ~= false end, function()
+        LevelGuideDB.tooltip = (LevelGuideDB.tooltip == false)
+    end)
     Toggle("Abgehakte zeigen", function() return LevelGuideCharDB.showDone and true or false end, function()
         LevelGuideCharDB.showDone = not LevelGuideCharDB.showDone
         ns.Refresh()
@@ -1734,21 +1567,22 @@ local function BuildOptionsMenu()
         m.rows[#m.rows + 1] = b
         y = y - 19
     end
-    Action("Dungeon-Tipps in den Chat", function() Slash("dungeons") end)
     Action("Alle Haken entfernen ...", function() StaticPopup_Show("LEVELGUIDE_CLEARDONE") end)
-    Action("Positionen zurücksetzen", function() Slash("reset") end)
-    Action("Minimap-Knopf ausblenden", function()
-        Slash("minimap")
-        Print("Wieder einblenden mit " .. GOLD .. "/lg minimap" .. R .. ".")
-    end)
-    Action("Befehle anzeigen (/lg help)", function() Slash("help") end)
+    Action("Positionen zurücksetzen", function() ns.ResetPositions() end)
+    Action("Minimap-Knopf ausblenden", function() ns.ToggleMinimap(false) end)
+    do -- Hinweis, wie der Knopf zurückkommt
+        local fs = m:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        fs:SetPoint("TOP", m, "TOP", 0, y - 2)
+        fs:SetText("zurück mit /lg minimap")
+        y = y - 16
+    end
     m:SetSize(W, -y + 6)
 
     m.Update = function() for _, r in ipairs(m.rows) do r.update() end end
     -- schließt sich, wenn die Maus eine Weile außerhalb ist
     local away = 0
     m:SetScript("OnUpdate", function(self, elapsed)
-        if self:IsMouseOver() or (ns.minimap and ns.minimap:IsMouseOver()) then
+        if self.centered or self:IsMouseOver() or (ns.minimap and ns.minimap:IsMouseOver()) then
             away = 0
         else
             away = away + elapsed
@@ -1760,11 +1594,16 @@ local function BuildOptionsMenu()
     return m
 end
 
-local function ToggleOptionsMenu(anchor)
+local function ToggleOptionsMenu(anchor, centered)
     if not optMenu then optMenu = BuildOptionsMenu() end
     if optMenu:IsShown() then optMenu:Hide(); return end
     optMenu:ClearAllPoints()
-    optMenu:SetPoint("TOPRIGHT", anchor, "BOTTOMLEFT", 0, 0)
+    if centered then
+        optMenu:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
+    else
+        optMenu:SetPoint("TOPRIGHT", anchor, "BOTTOMLEFT", 0, 0)
+    end
+    optMenu.centered = centered
     optMenu:SetScale(LevelGuideDB.scale or 1)
     optMenu.Update()
     optMenu:Show()
@@ -1928,8 +1767,6 @@ local function ScanBags()
                     announced[link] = true
                     local better, text = CompareLink(link, slots)
                     if better then
-                        local tag = InGuide(id) and (GREEN .. " (aus deiner Liste)" .. R) or ""
-                        Print("Besser als dein Getragenes: " .. link .. tag .. "  " .. GOLD .. text .. R)
                         if not InCombatLockdown() then
                             StaticPopup_Show("LEVELGUIDE_EQUIP", link, text, link)
                         end
@@ -1941,7 +1778,7 @@ local function ScanBags()
 end
 
 -- Auto-Abhaken: Items aus der eigenen Liste, die angelegt sind oder in der Tasche liegen
-local function AutoCheck(quiet)
+local function AutoCheck()
     if not ns.own or not LevelGuideCharDB or not LevelGuideCharDB.done then return end
     if LevelGuideDB.autoDone == false then return end
     local guide = {}
@@ -1973,22 +1810,9 @@ local function AutoCheck(quiet)
         end
     end
     if #new == 0 then return end
-    if quiet then
-        Print(#new .. " Item" .. (#new > 1 and "s" or "") .. " aus deiner Liste automatisch abgehakt (schon angelegt oder in der Tasche).")
-    else
-        Print("Automatisch abgehakt: " .. table.concat(new, ", "))
-    end
     ns.Refresh()
 end
 ns.AutoCheck = AutoCheck
-
--- Schnittstelle für Zusatz-Module (eigene Addons mit "## Dependencies: LevelGuide", z. B. LevelGuide_Gear)
-LevelGuideAPI = ns
-ns.Gear = {
-    Stats = Stats, Score = Score, DeltaText = DeltaText, EquippedWorst = EquippedWorst,
-    InGuide = InGuide, Print = Print,
-    colors = { GOLD = GOLD, GREEN = GREEN, GREY = GREY, R = R, NAME = NAME },
-}
 
 local pendingScan = false
 local function QueueScan()
@@ -1999,13 +1823,9 @@ local function QueueScan()
         -- Beute immer mit der eigenen Klasse bewerten, auch wenn eine andere angezeigt wird
         local view = ns.C
         ns.C = ns.own or view
-        local ok, err = pcall(ScanBags)
+        pcall(ScanBags)
         ns.C = view
-        if not ok then Print("|cffff5555Beute-Check Fehler:|r " .. tostring(err)) end
-        if scanReady then
-            local ok2, err2 = pcall(AutoCheck)
-            if not ok2 then Print("|cffff5555Auto-Abhaken Fehler:|r " .. tostring(err2)) end
-        end
+        if scanReady then pcall(AutoCheck) end
     end)
 end
 
@@ -2071,22 +1891,7 @@ end
 
 local function TrainerCheck()
     if IsTradeskillTrainer and IsTradeskillTrainer() then return end
-    if not GetNumTrainerServices or not GetTrainerServiceInfo then return end
-    local count, cost = 0, 0
-    for i = 1, GetNumTrainerServices() do
-        local _, _, category = GetTrainerServiceInfo(i)
-        if category == "available" then
-            count = count + 1
-            cost = cost + ((GetTrainerServiceCost and GetTrainerServiceCost(i)) or 0)
-        end
-    end
     LevelGuideCharDB.trainerLevel = UnitLevel("player")
-    if count > 0 then
-        local money = GetMoney and GetMoney() or 0
-        local coin = GetCoinTextureString and GetCoinTextureString(cost) or tostring(cost)
-        Print(count .. " Zauber zum Lernen, zusammen " .. coin
-            .. (money < cost and ("  |cffff5555(dir fehlen " .. (GetCoinTextureString and GetCoinTextureString(cost - money) or (cost - money)) .. ")|r") or ""))
-    end
     QueueRefresh()
 end
 
@@ -2192,31 +1997,12 @@ events:SetScript("OnEvent", function(_, event, arg1)
                 end
             end
             scanReady = true
-            -- einmalig: was du schon trägst oder dabeihast, aus der Liste abhaken (nur kurze Meldung)
-            local ok, err = pcall(AutoCheck, true)
-            if not ok then Print("|cffff5555Auto-Abhaken Fehler:|r " .. tostring(err)) end
+            -- einmalig: was du schon trägst oder dabeihast, aus der Liste abhaken
+            pcall(AutoCheck)
         end)
         ns.minimap = CreateMinimapButton()
-        if LevelGuideDB.showMini then
-            C_Timer.After(2, function() ns.ToggleMini(true); ns.ApplyLook() end)
-        end
-        lastBand = BandIndexForLevel(UnitLevel("player"))
-        Print("geladen. " .. GOLD .. "/lg" .. R .. " oder Minimap-Knopf zum Öffnen.")
     elseif event == "PLAYER_LEVEL_UP" then
         local level = tonumber(arg1) or UnitLevel("player")
-        local band = BandIndexForLevel(level)
-        if band ~= lastBand then
-            lastBand = band
-            local b = ns.BANDS[band]
-            Print("Neuer Abschnitt: " .. GOLD .. "Stufe " .. b.min .. "-" .. b.max .. " - " .. b.title .. R .. ". Neue Ausrüstungs-Empfehlungen verfügbar!")
-        end
-        if level >= 10 then
-            local nxt = ns.own and ns.NextTalent(ns.own, level - 10)
-            Print("Neuer Talentpunkt verfügbar." .. (nxt and (" Laut Guide: " .. GOLD .. nxt.name .. R) or ""))
-        end
-        if level % 2 == 0 then
-            Print("Neue Zauber beim Klassenlehrer verfügbar.")
-        end
         ns.Refresh(level)
     else
         if event == "PLAYER_EQUIPMENT_CHANGED" then QueueScan() end
@@ -2227,274 +2013,40 @@ end)
 ----------------------------------------------------------------------
 -- Slash-Befehle
 ----------------------------------------------------------------------
+-- Positionen von Fenster und Minimap-Knopf zurücksetzen
+function ns.ResetPositions()
+    if frame then frame:ClearAllPoints(); frame:SetPoint("CENTER") end
+    LevelGuideDB.minimapAngle = 210
+    if ns.minimap then ns.minimap:ClearAllPoints(); UpdateMinimapPos(ns.minimap) end
+end
+
+function ns.ToggleMinimap(show)
+    if show == nil then show = not LevelGuideDB.showMinimap end
+    LevelGuideDB.showMinimap = show
+    if ns.minimap then ns.minimap:SetShown(show) end
+end
+
+-- /lg            Fenster öffnen/schließen
+-- /lg optionen   Optionsmenü
+-- /lg build      Build wählen
+-- /lg minimap    Minimap-Knopf ein/aus
+-- /lg reset      Positionen zurücksetzen
 SLASH_LEVELGUIDE1 = "/lg"
 SLASH_LEVELGUIDE2 = "/levelguide"
-SLASH_LEVELGUIDE3 = "/arkan" -- alter Befehl, bleibt erhalten
-SLASH_LEVELGUIDE4 = "/ag"
-----------------------------------------------------------------------
--- Selbsttest: zählt Listen, Talent-Reihenfolgen und Builds und meldet Auffälligkeiten
-----------------------------------------------------------------------
-local CHECK_ORDER = { "MAGE", "WARLOCK", "PRIEST", "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "SHAMAN", "DRUID" }
-
-local function CountBands(bands)
-    if not bands or bands == ns.GENERIC_BANDS then return 0, 0, 0 end
-    local items, noLoc, bad = 0, 0, 0
-    local function each(item)
-        items = items + 1
-        if type(item.id) ~= "number" or not item.slots then bad = bad + 1 end
-        local loc = FindLocation(item.src)
-        local wantsXY = item.src and item.src:find("^Quest:")
-        if wantsXY and not (loc and loc.x) then noLoc = noLoc + 1 end
-    end
-    for _, b in ipairs(bands) do
-        for _, set in pairs(b.sets or {}) do for _, it in ipairs(set) do each(it) end end
-        for _, it in ipairs(b.pre60 or {}) do each(it) end
-    end
-    return items, noLoc, bad
-end
-
--- Talent-Reihenfolge prüfen: Lücken zwischen Stufe 10 und 60, Punkte pro Baum gegen das Ziel
-local function CheckOrder(order, target)
-    if not order then return nil end
-    local n, gaps, per = 0, 0, { 0, 0, 0 }
-    for i = 1, 51 do
-        local e = order[i]
-        if e then
-            n = n + 1
-            -- "Freier Punkt nach Wahl" zählt zu keinem Baum
-            local free = e.name and e.name:find("^Freier Punkt")
-            if per[e.tree] and not free then per[e.tree] = per[e.tree] + 1 end
-        else
-            gaps = gaps + 1
-        end
-    end
-    local over = false
-    if target then
-        for t = 1, 3 do if per[t] > (target[t] or 0) then over = true end end
-    end
-    return n, gaps, over, per
-end
-
-local function SelfCheck()
-    local RED = "|cffff5555"
-    local problems, lines = {}, {}
-    local function problem(text) problems[#problems + 1] = RED .. text .. R end
-    for _, cf in ipairs(CHECK_ORDER) do
-        local C = ns.CLASSES[cf]
-        if not C then
-            problem(cf .. ": Klasse fehlt")
-        else
-            local cname = (ns.CLASS_NAMES and ns.CLASS_NAMES[cf]) or C.title or cf
-            local hBands = C.bands
-            local h, hNo, hBad = CountBands(hBands)
-            local a, aNo, aBad = CountBands(C.bandsAlliance)
-            if h == 0 then problem(cname .. ": keine Horde-Liste") end
-            if a == 0 then problem(cname .. ": keine Allianz-Liste") end
-            if hBad + aBad > 0 then problem(cname .. ": " .. (hBad + aBad) .. " fehlerhafte Einträge") end
-            local base = (C._base and C._base.talentOrder) or C.talentOrder
-            local baseTarget = (C._base and C._base.target) or C.target
-            local n, gaps, over = CheckOrder(base, baseTarget)
-            -- Priester-Standard skillt mit 40 von Disziplin auf Schatten um: Reihenfolge weicht absichtlich vom Endziel ab
-            if cf == "PRIEST" then over = false end
-            if not n then problem(cname .. ": keine Talent-Reihenfolge")
-            elseif gaps > 0 then problem(cname .. ": Talent-Reihenfolge hat " .. gaps .. " Lücken")
-            elseif over then problem(cname .. ": Talent-Reihenfolge passt nicht zum Ziel") end
-            local bparts = {}
-            for _, b in ipairs(C.builds or {}) do
-                local order = b.talentOrder or base
-                local target = b.target or baseTarget
-                local bn, bgaps, bover = CheckOrder(order, target)
-                if cf == "PRIEST" and b.key == "disc_shadow" then bover = false end
-                local own = b.bands and "eigene Liste" or "Klassenliste"
-                if b.bands then
-                    local bh, bhNo = CountBands(b.bands)
-                    local ba, baNo = CountBands(b.bandsAlliance)
-                    if bh == 0 or ba == 0 then problem(cname .. " / " .. b.name .. ": eigene Liste ist leer") end
-                    own = "eigene Liste " .. bh .. "/" .. ba
-                    if bhNo + baNo > 0 then own = own .. GREY .. " (" .. (bhNo + baNo) .. " ohne Koord.)" .. R end
-                end
-                if not bn then problem(cname .. " / " .. b.name .. ": keine Talent-Reihenfolge")
-                elseif bgaps > 0 then problem(cname .. " / " .. b.name .. ": " .. bgaps .. " Lücken in der Reihenfolge")
-                elseif bover then problem(cname .. " / " .. b.name .. ": Reihenfolge passt nicht zum Ziel") end
-                if not (b.tips or (hBands and hBands[1] and hBands[1].tips)) then
-                    problem(cname .. " / " .. b.name .. ": keine Tipps")
-                end
-                bparts[#bparts + 1] = b.name .. " (" .. own .. ")"
-            end
-            local line = GOLD .. cname .. R .. ": Horde " .. h .. ", Allianz " .. a .. " Teile"
-            if hNo + aNo > 0 then line = line .. GREY .. " (" .. (hNo + aNo) .. " Quests ohne Koord.)" .. R end
-            if #bparts > 0 then line = line .. "\n   " .. GREY .. "Builds: " .. R .. table.concat(bparts, ", ") end
-            lines[#lines + 1] = line
-        end
-    end
-    Print("Selbsttest:")
-    for _, l in ipairs(lines) do
-        for part in l:gmatch("[^\n]+") do DEFAULT_CHAT_FRAME:AddMessage("  " .. part) end
-    end
-    if ns.own then
-        local b = ns.ActiveBuild(ns.own)
-        Print("Dein Build: " .. GOLD .. (b and b.name or "keiner") .. R .. ", Liste: " .. ((b and b.bands) and "eigene Build-Liste" or "Klassenliste")
-            .. ", Fraktion: " .. tostring(ns.faction))
-    end
-    if #problems == 0 then
-        Print(GREEN .. "Alles in Ordnung." .. R)
-    else
-        for _, p in ipairs(problems) do Print(p) end
-    end
-end
-
 SlashCmdList.LEVELGUIDE = function(msg)
     msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
-    if msg == "reset" then
-        if frame then frame:ClearAllPoints(); frame:SetPoint("CENTER") end
-        LevelGuideDB.minimapAngle = 210
-        if ns.minimap then ns.minimap:ClearAllPoints(); UpdateMinimapPos(ns.minimap) end
-        Print("Positionen zurückgesetzt.")
-    elseif msg == "minimap" then
-        LevelGuideDB.showMinimap = not LevelGuideDB.showMinimap
-        if ns.minimap then ns.minimap:SetShown(LevelGuideDB.showMinimap) end
-        Print("Minimap-Knopf " .. (LevelGuideDB.showMinimap and "an" or "aus") .. ".")
-    elseif msg == "tooltip" then
-        LevelGuideDB.tooltip = (LevelGuideDB.tooltip == false)
-        Print("Tooltip-Hinweis " .. (LevelGuideDB.tooltip and "an" or "aus") .. ".")
-    elseif msg == "debug" then
-        local function has(f) return f and (GREEN .. "ja" .. R) or ("|cffff5555nein|r") end
-        Print("GetItemInfo " .. has(GetItemInfo) .. " · GetItemInfoInstant " .. has(GetItemInfoInstant) ..
-              " · GetTalentTabInfo " .. has(GetTalentTabInfo) .. " · GetTalentInfo " .. has(GetTalentInfo) ..
-              " · UnitCharacterPoints " .. has(UnitCharacterPoints))
-        if GetTalentTabInfo then
-            local r = { pcall(GetTalentTabInfo, 1) }
-            local parts = {}
-            for i = 1, math.min(#r, 8) do parts[#parts + 1] = tostring(r[i]) end
-            Print("GetTalentTabInfo(1) = " .. table.concat(parts, ", "))
+    if msg == "optionen" or msg == "options" or msg == "opt" then
+        if ns.minimap and ns.minimap:IsShown() then
+            ns.ToggleOptionsMenu(ns.minimap)
+        else
+            ns.ToggleOptionsMenu(UIParent, true)
         end
-        if C_SpecializationInfo and C_SpecializationInfo.GetSpecializationInfo then
-            local variants = {
-                { "A (1,false,false,nil,nil,g)", { 1, false, false, nil, nil, ActiveGroup() } },
-                { "B (1)", { 1 } },
-                { "C (1,false,false)", { 1, false, false } },
-            }
-            for _, v in ipairs(variants) do
-                local r = { pcall(C_SpecializationInfo.GetSpecializationInfo, unpack(v[2], 1, 6)) }
-                local parts = {}
-                for i = 2, math.min(#r, 14) do parts[#parts + 1] = (i - 1) .. "=" .. tostring(r[i]) end
-                Print(GREY .. "Spec " .. v[1] .. ": " .. (r[1] and table.concat(parts, "  ") or ("Fehler " .. tostring(r[2]))) .. R)
-            end
-            Print(GREY .. "Gruppe " .. tostring(ActiveGroup()) .. " · GetNumTalentTabs " .. tostring(GetNumTalentTabs and GetNumTalentTabs(false, false)) ..
-                  " · Unspent " .. tostring(GetUnspentTalentPoints and select(2, pcall(GetUnspentTalentPoints, false, false, ActiveGroup()))) .. R)
-        end
-        local okT, tinfo = pcall(ns.TraitDebug)
-        Print(GREY .. "Traits: " .. tostring(tinfo) .. R)
-        -- Raster absuchen: Reihe (tier) x Spalte (column)
-        local CSIx = C_SpecializationInfo
-        if CSIx and CSIx.GetTalentInfo then
-            local queries = {
-                { "nur tier/column", function(t, c) return { tier = t, column = c } end },
-                { "+gruppe", function(t, c) return { tier = t, column = c, groupIndex = ActiveGroup() } end },
-                { "+spec1", function(t, c) return { tier = t, column = c, specializationIndex = 1, groupIndex = ActiveGroup() } end },
-            }
-            for _, q in ipairs(queries) do
-                local count, maxT, maxC, learned = 0, 0, 0, {}
-                for t = 1, 30 do
-                    for c = 1, 12 do
-                        local ok, info = pcall(CSIx.GetTalentInfo, q[2](t, c))
-                        if ok and type(info) == "table" and info.name then
-                            count = count + 1
-                            if t > maxT then maxT = t end
-                            if c > maxC then maxC = c end
-                            local rk = tonumber(info.rank) or (info.selected and 1) or 0
-                            if rk > 0 then learned[#learned + 1] = t .. "/" .. c .. " " .. info.name .. " " .. rk .. "/" .. tostring(info.maxRank) end
-                        end
-                    end
-                end
-                Print(GREY .. "Raster " .. q[1] .. ": " .. count .. " Talente, Reihen bis " .. maxT .. ", Spalten bis " .. maxC .. R)
-                for i = 1, math.min(#learned, 25) do Print(GREY .. "  " .. learned[i] .. R) end
-                if count > 0 then break end
-            end
-        end
-        if true then return end
-        for line in ns.DebugTalentQuery():gmatch("[^\n]+") do Print(GREY .. line .. R) end
-        Print("Freie Punkte: " .. tostring(FreePoints()) .. " · Arkan " .. tostring(SpentPoints(1)) ..
-              " · Feuer " .. tostring(SpentPoints(2)) .. " · Frost " .. tostring(SpentPoints(3)) ..
-              " · Abfrageform " .. tostring(queryShape))
-        if true then return end
-        -- welche Talent-Schnittstellen gibt es in diesem Client?
-        local found = {}
-        for _, tn in ipairs({ "C_SpecializationInfo", "C_Talent", "C_TalentInfo", "C_ClassTalents", "C_Traits", "C_SpecializationInfo" }) do
-            local t = _G[tn]
-            if type(t) == "table" then
-                local fns = {}
-                for k, v in pairs(t) do
-                    if type(v) == "function" and (k:find("Talent") or k:find("Point") or k:find("Config") or k:find("Tree")) then
-                        fns[#fns + 1] = k
-                    end
-                end
-                table.sort(fns)
-                found[#found + 1] = tn .. ": " .. (#fns > 0 and table.concat(fns, ", ") or "(nichts)")
-            end
-        end
-        for k, v in pairs(_G) do
-            if type(v) == "function" and type(k) == "string" and k:find("Talent") and #found < 30 then
-                found[#found + 1] = "global " .. k
-            end
-        end
-        if #found == 0 then found[1] = "keine Talent-Schnittstelle gefunden" end
-        for _, line in ipairs(found) do Print(GREY .. line .. R) end
-        Print("Item 1156: " .. tostring((GetItemInfo(1156))) .. " · Arkan " .. tostring(SpentPoints(1)) ..
-              " · Feuer " .. tostring(SpentPoints(2)) .. " · Frost " .. tostring(SpentPoints(3)))
-    elseif msg == "leiste" or msg == "mini" then
-        ns.ToggleMini()
-    elseif msg:match("^groesse") or msg:match("^größe") or msg:match("^scale") then
-        local v = tonumber(msg:match("([%d%.]+)"))
-        if v then
-            if v > 3 then v = v / 100 end -- 80 = 80 %
-            LevelGuideDB.scale = math.max(0.6, math.min(1.5, v))
-            ns.ApplyLook()
-        end
-        Print("Größe: " .. math.floor((LevelGuideDB.scale or 1) * 100 + 0.5) .. " %  (z. B. /lg groesse 80)")
-    elseif msg:match("^transparenz") or msg:match("^alpha") then
-        local v = tonumber(msg:match("([%d%.]+)"))
-        if v then
-            if v > 1 then v = v / 100 end
-            LevelGuideDB.alpha = math.max(0.3, math.min(1, v))
-            ns.ApplyLook()
-        end
-        Print("Deckkraft: " .. math.floor((LevelGuideDB.alpha or 1) * 100 + 0.5) .. " %  (z. B. /lg transparenz 70)")
-    elseif msg == "beute" then
-        LevelGuideDB.lootHint = (LevelGuideDB.lootHint == false)
-        Print("Beute-Hinweis " .. (LevelGuideDB.lootHint and "an" or "aus") .. ".")
-    elseif (msg == "upgrade" or msg == "quest") and not ns.EvaluateGear then
-        Print("Das Modul " .. GOLD .. "LevelGuide_Gear" .. R .. " ist nicht geladen (in der Addon-Liste aktivieren).")
-    elseif msg == "upgrade" then
-        LevelGuideDB.gearTip = (LevelGuideDB.gearTip == false)
-        Print("Upgrade-Anzeige im Tooltip " .. (LevelGuideDB.gearTip and "an" or "aus") .. ".")
-    elseif msg == "quest" then
-        LevelGuideDB.questPick = (LevelGuideDB.questPick == false)
-        Print("Questbelohnungs-Empfehlung " .. (LevelGuideDB.questPick and "an" or "aus") .. ".")
     elseif msg == "build" then
         ns.ShowBuildChooser()
-    elseif msg == "auto" then
-        LevelGuideDB.autoDone = (LevelGuideDB.autoDone == false)
-        Print("Auto-Abhaken " .. (LevelGuideDB.autoDone and "an" or "aus") .. ".")
-        if LevelGuideDB.autoDone then AutoCheck() end
-    elseif msg == "check" or msg == "test" then
-        local ok, err = pcall(SelfCheck)
-        if not ok then Print("|cffff5555Selbsttest abgebrochen:|r " .. tostring(err)) end
-    elseif msg == "dungeons" then
-        local view, viewC = ns.BANDS, ns.C
-        if ns.own then ns.C = ns.own; ns.BANDS = ns.BandsOf(ns.own) end
-        local ok, plan = pcall(DungeonPlan, UnitLevel("player"), 6)
-        ns.BANDS, ns.C = view, viewC
-        Print("Dungeon-Tipp: " .. ((ok and plan ~= "") and plan or "keine offenen Teile aus Dungeons."))
-    elseif msg == "help" then
-        Print(GOLD .. "/lg" .. R .. " Fenster  ·  " .. GOLD .. "/lg minimap" .. R .. " Knopf an/aus  ·  " .. GOLD .. "/lg reset" .. R .. " Positionen zurücksetzen")
-        Print(GOLD .. "/lg beute" .. R .. " Beute-Hinweis an/aus  ·  " .. GOLD .. "/lg dungeons" .. R .. " Dungeon-Tipps im Chat")
-        Print(GOLD .. "/lg tooltip" .. R .. " Stufen-Hinweis im Item-Tooltip an/aus  ·  " .. GOLD .. "/lg auto" .. R .. " Auto-Abhaken an/aus  ·  " .. GOLD .. "/lg build" .. R .. " Build wählen")
-        if ns.EvaluateGear then
-            Print(GOLD .. "/lg upgrade" .. R .. " Upgrade-Anzeige im Tooltip an/aus  ·  " .. GOLD .. "/lg quest" .. R .. " Empfehlung bei Questbelohnungen an/aus")
-        end
-        Print(GOLD .. "/lg leiste" .. R .. " Kompakt-Leiste  ·  " .. GOLD .. "/lg groesse 80" .. R .. "  ·  " .. GOLD .. "/lg transparenz 70" .. R)
-        Print(GOLD .. "/lg check" .. R .. " Selbsttest: prüft Listen, Builds und Talent-Reihenfolgen")
+    elseif msg == "minimap" then
+        ns.ToggleMinimap()
+    elseif msg == "reset" then
+        ns.ResetPositions()
     else
         ns.Toggle()
     end
